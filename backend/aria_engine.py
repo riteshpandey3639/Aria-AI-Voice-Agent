@@ -1,3 +1,4 @@
+import time
 import os
 from google import genai
 from google.genai import types
@@ -128,19 +129,43 @@ Language rules:
         # Connect to Gemini
         client = genai.Client(api_key=api_key)
 
-        response = client.models.generate_content(
-            model=MODEL_NAME,
-            contents=user_message,
-            config=types.GenerateContentConfig(
-                system_instruction=manager_prompt,
-                max_output_tokens=120,
-                thinking_config=types.ThinkingConfig(
-                    thinking_level="Low"
-                )
-            )
-        )
+        response = None
 
-        answer = response.text
+        # Retry temporary Gemini 503 errors
+        for attempt in range(3):
+            try:
+                response = client.models.generate_content(
+                    model=MODEL_NAME,
+                    contents=user_message,
+                    config=types.GenerateContentConfig(
+                        system_instruction=manager_prompt,
+                        max_output_tokens=120,
+                        thinking_config=types.ThinkingConfig(
+                            thinking_level="LOW"
+                        )
+                    )
+                )
+                break
+
+            except Exception as error:
+                error_text = str(error).upper()
+
+                if (
+                    ("503" in error_text or "UNAVAILABLE" in error_text)
+                    and attempt < 2
+                ):
+                    wait_time = 2 ** (attempt + 1)
+
+                    print(
+                        f"Gemini temporarily unavailable. "
+                        f"Retrying in {wait_time} seconds..."
+                    )
+
+                    time.sleep(wait_time)
+                else:
+                    raise
+
+        answer = response.text if response else None
 
         if not answer:
             raise ValueError("Gemini returned an empty response.")
@@ -149,6 +174,7 @@ Language rules:
 
     except AriaProviderError:
         raise
+
     except Exception as error:
         print(
             "Aria Gemini Error:",
