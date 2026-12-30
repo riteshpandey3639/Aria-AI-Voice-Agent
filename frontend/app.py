@@ -820,6 +820,51 @@ if page == "Customer Chat":
     st.divider()
 
     # --------------------------------
+    # ASSESSMENT SAMPLE DATA
+    # --------------------------------
+
+    with st.expander("Sample orders and phone digits", expanded=False):
+        try:
+            demo_response = requests.get(
+                f"{API_URL}/demo/orders",
+                timeout=5
+            )
+            demo_response.raise_for_status()
+            demo_orders = demo_response.json()["orders"]
+
+            st.dataframe(
+                [
+                    {
+                        "Order": order["order_id"],
+                        "Customer": order["customer_name"],
+                        "Phone last 4": order["phone_last4"],
+                        "Item": order["product_name"],
+                        "Value (₹)": order["order_value"],
+                        "Payment": order["payment_method"],
+                        "Status": order["status"],
+                        "Notes": order["notes"],
+                    }
+                    for order in demo_orders
+                ],
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            if st.button("Reset demo data", use_container_width=True):
+                reset_response = requests.post(
+                    f"{API_URL}/demo/reset",
+                    timeout=10
+                )
+                reset_response.raise_for_status()
+                st.success("Original assessment orders restored.")
+                st.rerun()
+
+        except requests.RequestException as error:
+            st.error(
+                f"Could not load sample orders: {error}"
+            )
+
+    # --------------------------------
     # ORDER MANAGEMENT
     # --------------------------------
 

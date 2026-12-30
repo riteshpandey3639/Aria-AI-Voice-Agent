@@ -18,7 +18,9 @@ Aria helps customers with skincare product enquiries, order tracking, return pol
 - Order status lookup.
 - Cancellation restricted to orders in Processing status.
 - Explicit customer confirmation before cancellation.
-- Demo order database using SQLite.
+- Demo order database using all six PDF assessment orders in SQLite.
+- Customer Chat → **Sample orders and phone digits** shows the test data and
+  restores the original statuses with **Reset demo data**.
 
 ### Manager Dashboard
 - Configure response language, tone, and length.

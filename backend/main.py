@@ -493,9 +493,13 @@ def order_details(
     return {
         "order": {
             "order_id": order["order_id"],
+            "customer_name": order["customer_name"],
             "status": order["status"],
             "days_since_order": order["days_since_order"],
-            "product_name": order["product_name"]
+            "product_name": order["product_name"],
+            "order_value": order["order_value"],
+            "payment_method": order["payment_method"],
+            "notes": order["notes"]
         }
     }
 
@@ -533,6 +537,21 @@ def cancel_customer_order(request: CancelRequest):
         )
 
     return result
+
+
+@app.get("/demo/orders")
+def get_demo_orders():
+    return {"orders": database.list_demo_orders()}
+
+
+@app.post("/demo/reset")
+def reset_demo_data():
+    database.reset_demo_orders()
+    return {
+        "success": True,
+        "message": "Demo orders restored to the assessment defaults.",
+        "orders": database.list_demo_orders(),
+    }
 
 
 # -----------------------------

@@ -18,6 +18,120 @@ def get_connection():
     return conn
 
 
+DEMO_ORDERS = [
+    (
+        "ORD-101",
+        "Priya Sharma",
+        "4321",
+        "Out for Delivery",
+        0,
+        "Vitamin C Serum (30ml)",
+        699,
+        "Prepaid",
+        "BlueDart BD-982103. Expected by 6 PM today.",
+    ),
+    (
+        "ORD-102",
+        "Rahul Verma",
+        "8890",
+        "Delivered",
+        14,
+        "Hydrating Sunscreen SPF 50",
+        499,
+        "Prepaid",
+        "Delhivery DL-441029. Delivered 14 days ago.",
+    ),
+    (
+        "ORD-103",
+        "Ananya Patel",
+        "1177",
+        "Processing",
+        0,
+        "Green Tea Face Wash + Toner",
+        850,
+        "COD",
+        "Ordered 3 hours ago.",
+    ),
+    (
+        "ORD-104",
+        "Karan Mehta",
+        "5602",
+        "Delivered",
+        3,
+        "Night Repair Cream",
+        1250,
+        "Prepaid",
+        "BlueDart BD-982377. Delivered 3 days ago.",
+    ),
+    (
+        "ORD-105",
+        "Sneha Iyer",
+        "7345",
+        "Shipped",
+        0,
+        "Skincare Gift Box",
+        2799,
+        "Prepaid",
+        "Delhivery DL-441506. Expected in 2 days.",
+    ),
+    (
+        "ORD-106",
+        "Imran Khan",
+        "2468",
+        "Delivered",
+        1,
+        "Rose Toner (glass bottle)",
+        450,
+        "COD",
+        "BlueDart BD-982410. Delivered yesterday.",
+    ),
+]
+
+
+def reset_demo_orders(conn=None):
+    should_close = conn is None
+    if conn is None:
+        conn = get_connection()
+
+    conn.executemany("""
+        INSERT INTO orders (
+            order_id, customer_name, phone_last4, status,
+            days_since_order, product_name, order_value,
+            payment_method, notes
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(order_id) DO UPDATE SET
+            customer_name = excluded.customer_name,
+            phone_last4 = excluded.phone_last4,
+            status = excluded.status,
+            days_since_order = excluded.days_since_order,
+            product_name = excluded.product_name,
+            order_value = excluded.order_value,
+            payment_method = excluded.payment_method,
+            notes = excluded.notes
+    """, DEMO_ORDERS)
+
+    if should_close:
+        conn.commit()
+        conn.close()
+
+
+def list_demo_orders():
+    with get_connection() as conn:
+        rows = conn.execute("""
+            SELECT order_id, customer_name, phone_last4, status,
+                   days_since_order, product_name, order_value,
+                   payment_method, notes
+            FROM orders
+            WHERE order_id IN (
+                'ORD-101', 'ORD-102', 'ORD-103',
+                'ORD-104', 'ORD-105', 'ORD-106'
+            )
+            ORDER BY order_id
+        """).fetchall()
+    return [dict(row) for row in rows]
+
+
 def init_db():
     with get_connection() as conn:
 
@@ -29,9 +143,28 @@ def init_db():
                 phone_last4 TEXT NOT NULL,
                 status TEXT NOT NULL,
                 days_since_order INTEGER NOT NULL,
-                product_name TEXT NOT NULL
+                product_name TEXT NOT NULL,
+                order_value INTEGER NOT NULL DEFAULT 0,
+                payment_method TEXT NOT NULL DEFAULT '',
+                notes TEXT NOT NULL DEFAULT ''
             )
         """)
+        existing_columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(orders)").fetchall()
+        }
+        if "order_value" not in existing_columns:
+            conn.execute(
+                "ALTER TABLE orders ADD COLUMN order_value INTEGER NOT NULL DEFAULT 0"
+            )
+        if "payment_method" not in existing_columns:
+            conn.execute(
+                "ALTER TABLE orders ADD COLUMN payment_method TEXT NOT NULL DEFAULT ''"
+            )
+        if "notes" not in existing_columns:
+            conn.execute(
+                "ALTER TABLE orders ADD COLUMN notes TEXT NOT NULL DEFAULT ''"
+            )
 
         # Calls
         conn.execute("""
@@ -85,33 +218,7 @@ def init_db():
             )
         """)
 
-        # Six assessment demo orders
-        demo_orders = [
-            ("ORD-101", "Demo Customer 1", "1001",
-             "Out for Delivery", 2, "Vitamin C Face Serum"),
-
-            ("ORD-102", "Demo Customer 2", "1002",
-             "Delivered", 14, "Hydrating Face Cream"),
-
-            ("ORD-103", "Demo Customer 3", "1003",
-             "Processing", 1, "Niacinamide Serum"),
-
-            ("ORD-104", "Demo Customer 4", "1004",
-             "Delivered", 3, "Gentle Face Cleanser"),
-
-            ("ORD-105", "Demo Customer 5", "1005",
-             "Shipped", 1, "Sunscreen SPF 50"),
-
-            ("ORD-106", "Demo Customer 6", "1006",
-             "Delivered", 1, "Skincare Gift Set"),
-        ]
-
-        conn.executemany("""
-            INSERT OR IGNORE INTO orders
-            (order_id, customer_name, phone_last4,
-             status, days_since_order, product_name)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, demo_orders)
+        reset_demo_orders(conn)
 
         # Default manager configuration
         conn.execute("""
