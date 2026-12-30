@@ -1,0 +1,7 @@
+fastapi
+pydantic
+uvicorn[standard]
+streamlit
+streamlit-mic-recorder
+requests
+twilio
