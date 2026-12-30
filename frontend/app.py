@@ -345,36 +345,28 @@ def render_voice_player(
     language="en-IN",
     speech_rate=1.0
 ):
-    safe_text = json.dumps(text, ensure_ascii=False)
+    safe_text = json.dumps(
+        str(text),
+        ensure_ascii=False
+    ).replace("<", "\\u003c")
+
     safe_language = json.dumps(language)
-    safe_rate = float(speech_rate)
+    safe_rate = max(0.5, min(float(speech_rate), 2.0))
 
     components.html(
         f"""
         <div style="font-family:Arial;padding:8px 0;">
-
             <button id="ariaSpeak"
-                style="
-                    padding:11px 18px;
-                    border-radius:8px;
-                    border:0;
-                    background:#2563eb;
-                    color:white;
-                    cursor:pointer;
-                    margin-right:8px;
-                ">
+                style="padding:11px 18px;border-radius:8px;
+                border:0;background:#2563eb;color:white;
+                cursor:pointer;margin-right:8px;">
                 🔊 Listen to Aria
             </button>
 
             <button id="ariaStop"
-                style="
-                    padding:11px 18px;
-                    border-radius:8px;
-                    border:0;
-                    background:#dc2626;
-                    color:white;
-                    cursor:pointer;
-                ">
+                style="padding:11px 18px;border-radius:8px;
+                border:0;background:#dc2626;color:white;
+                cursor:pointer;">
                 ⏹ Stop Voice
             </button>
 
@@ -382,65 +374,134 @@ def render_voice_player(
                 style="font-size:12px;color:gray;">
                 Ready to speak
             </p>
-
         </div>
 
         <script>
+        (() => {{
             const text = {safe_text};
             const language = {safe_language};
             const rate = {safe_rate};
 
             const speakButton =
                 document.getElementById("ariaSpeak");
-
             const stopButton =
                 document.getElementById("ariaStop");
-
             const status =
                 document.getElementById("ariaVoiceStatus");
 
-            speakButton.onclick = function() {{
+            function getVoice(lang) {{
+                const voices =
+                    window.speechSynthesis.getVoices();
 
+                return voices.find(
+                    v => v.lang.toLowerCase() === lang.toLowerCase()
+                ) || voices.find(
+                    v => v.lang.toLowerCase().startsWith(
+                        lang.split("-")[0].toLowerCase()
+                    )
+                ) || null;
+            }}
+
+            function splitText(value) {{
+                const sentences = value.match(
+                    /[^.!?।]+[.!?।]?/g
+                ) || [value];
+
+                const chunks = [];
+                let current = "";
+
+                for (const sentence of sentences) {{
+                    const part = sentence.trim();
+                    if (!part) continue;
+
+                    if ((current + " " + part).length > 180) {{
+                        if (current) chunks.push(current);
+                        current = part;
+                    }} else {{
+                        current = current
+                            ? current + " " + part
+                            : part;
+                    }}
+                }}
+
+                if (current) chunks.push(current);
+                return chunks;
+            }}
+
+            function speakChunks() {{
+                const chunks = splitText(text);
+                let index = 0;
+
+                function next() {{
+                    if (index >= chunks.length) {{
+                        status.innerText = "Speech completed.";
+                        return;
+                    }}
+
+                    const chunk = chunks[index++];
+
+                    let lang = language;
+
+                    if (language === "en-IN" &&
+                        /[\\u0900-\\u097F]/.test(chunk)) {{
+                        lang = "hi-IN";
+                    }}
+
+                    const voice = getVoice(lang);
+                    const speech =
+                        new SpeechSynthesisUtterance(chunk);
+
+                    speech.lang = voice ? voice.lang : lang;
+                    speech.rate = rate;
+                    speech.pitch = 1;
+
+                    if (voice) speech.voice = voice;
+
+                    speech.onstart = () => {{
+                        status.innerText =
+                            "🔊 Aria is speaking...";
+                    }};
+
+                    speech.onend = next;
+
+                    speech.onerror = (event) => {{
+                        status.innerText =
+                            "Speech error: " + event.error;
+                    }};
+
+                    window.speechSynthesis.speak(speech);
+                }}
+
+                next();
+            }}
+
+            speakButton.onclick = () => {{
                 if (!("speechSynthesis" in window)) {{
                     status.innerText =
-                        "Speech output is not supported by this browser.";
+                        "Speech is not supported by this browser.";
                     return;
                 }}
 
                 window.speechSynthesis.cancel();
 
-                const speech =
-                    new SpeechSynthesisUtterance(text);
-
-                speech.lang = language;
-                speech.rate = rate;
-                speech.pitch = 1;
-
-                speech.onstart = function() {{
-                    status.innerText = "🔊 Aria is speaking...";
-                }};
-
-                speech.onend = function() {{
-                    status.innerText = "Speech completed.";
-                }};
-
-                speech.onerror = function(event) {{
-                    status.innerText =
-                        "Speech error: " + event.error;
-                }};
-
-                window.speechSynthesis.speak(speech);
+                if (!window.speechSynthesis.getVoices().length) {{
+                    status.innerText = "Loading voices...";
+                    window.speechSynthesis.onvoiceschanged =
+                        speakChunks;
+                }} else {{
+                    speakChunks();
+                }}
             }};
 
-            stopButton.onclick = function() {{
+            stopButton.onclick = () => {{
                 window.speechSynthesis.cancel();
                 status.innerText = "Speech stopped.";
             }};
+        }})();
         </script>
         """,
-        height=105
+        height=110
     )
-
 
 # -----------------------------------
 # SESSION STATE
