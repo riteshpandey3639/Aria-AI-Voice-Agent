@@ -130,9 +130,10 @@ Language rules:
             config=types.GenerateContentConfig(
                 system_instruction=manager_prompt,
                 max_output_tokens=120,
-                temperature=0.2
+                temperature=0.2,
                 thinking_config=types.ThinkingConfig(
                     thinking_level="Low"
+                )
             )
         )
 
