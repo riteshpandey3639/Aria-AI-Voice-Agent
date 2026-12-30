@@ -1133,6 +1133,14 @@ if page == "Customer Chat":
                         f"Response mode: {result.get('mode', 'unknown')}"
                     )
 
+                    if result.get("mode") == "provider-error":
+                        reason = result.get("reason", "Gemini request failed.")
+                        st.warning(
+                            "AI generation failed. Check the backend's "
+                            "GEMINI_API_KEY, model access, quota, and Render "
+                            f"logs. Diagnostic: {reason}"
+                        )
+
             st.session_state.messages.append({
                 "role": "assistant",
                 "content": answer

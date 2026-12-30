@@ -1,6 +1,6 @@
 # Aria – AI Voice Agent for Aura Skincare
 
-An AI-powered customer support assistant built with Python, FastAPI, Streamlit, SQLite, and a locally hosted Qwen model.
+An AI-powered customer support assistant built with Python, FastAPI, Streamlit, SQLite, and the Gemini API.
 
 Aria helps customers with skincare product enquiries, order tracking, return policies, delivery information, and cancellation requests.
 
@@ -31,7 +31,7 @@ Aria helps customers with skincare product enquiries, order tracking, return pol
 ### Backend
 - FastAPI REST API.
 - SQLite database.
-- Local Ollama model integration.
+- Gemini API integration with deterministic policy responses.
 - WebSocket test endpoints.
 
 ## Technology Stack
@@ -42,8 +42,8 @@ Aria helps customers with skincare product enquiries, order tracking, return pol
 | Backend | FastAPI |
 | Frontend | Streamlit |
 | Database | SQLite |
-| Local AI | Ollama |
-| AI model | Qwen 2.5 1.5B Instruct |
+| AI provider | Google Gemini API |
+| Default model | `gemini-3.8-flash` |
 | Voice input | streamlit-mic-recorder |
 | Voice output | Browser SpeechSynthesis |
 | API testing | Swagger UI |
@@ -80,8 +80,7 @@ company-approved product photography for a branded product showcase.
 
 ### Requirements
 - Python 3.10 or later
-- Ollama
-- Qwen 2.5 1.5B Instruct model
+- A Google Gemini API key for generated responses
 
 ### 1. Clone the repository
 
@@ -108,15 +107,18 @@ Activate on Windows CMD:
 pip install -r requirements.txt
 ```
 
-### 4. Download the local AI model
+### 4. Configure the Gemini API
 
-```bash
-ollama pull qwen2.5:1.5b-instruct
+Set the key in the backend process environment (do not put it in Streamlit
+Secrets or browser code):
+
+```powershell
+$env:GEMINI_API_KEY = "your-gemini-api-key"
+# Optional; defaults to gemini-3.8-flash
+$env:GEMINI_MODEL = "gemini-3.8-flash"
 ```
 
-Make sure Ollama is running.
-
-### 5. Start the backend
+### 5. Start the backend in the same terminal
 
 ```bash
 python -m uvicorn backend.main:app --reload --port 8000
@@ -134,9 +136,9 @@ Open the Streamlit URL displayed in your terminal.
 
 ## Deploying the Streamlit Frontend
 
-The Streamlit Community Cloud app hosts the frontend. The FastAPI backend and
-Ollama model must be hosted separately; `127.0.0.1` on Streamlit Cloud points
-to the Streamlit app itself, not to your computer.
+The Streamlit Community Cloud app hosts the frontend. The FastAPI backend must
+be hosted separately; `127.0.0.1` on Streamlit Cloud points to the Streamlit
+app itself, not to your computer.
 
 1. Push this repository to GitHub.
 2. In Streamlit Community Cloud, create an app from the repository, select the
@@ -156,10 +158,11 @@ to the Streamlit app itself, not to your computer.
 
    `.streamlit/secrets.toml.example` shows the expected format. Never commit
    `.streamlit/secrets.toml` or provider credentials.
-4. Configure the FastAPI service with `OLLAMA_URL` pointing to an Ollama
-   instance reachable by that service and `OLLAMA_MODEL` set to the model
-   installed there. The default Ollama URL is localhost and will not work on a
-   separate cloud host.
+4. Configure the FastAPI service with `GEMINI_API_KEY` and, optionally,
+   `GEMINI_MODEL` (defaults to `gemini-3.8-flash`) in the service's environment
+   settings. Never commit the key. If general AI responses fail while policy
+   answers still work, check the backend logs for `Aria Gemini Error` and
+   verify the key, model access, and API quota.
 5. To enable phone calls, configure the backend's Twilio variables
    (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`,
    `PUBLIC_BASE_URL`, `TWILIO_SPEECH_LANGUAGE`) and set
@@ -168,8 +171,7 @@ to the Streamlit app itself, not to your computer.
 
 The app's `ARIA_API_URL` and `ARIA_PHONE_API_KEY` settings can be supplied as
 environment variables locally or through Streamlit Secrets when hosted. The
-backend must be publicly reachable by Streamlit, and Ollama must be reachable
-by the backend. Configure persistent storage for SQLite on the backend host if
+backend must be publicly reachable by Streamlit. Configure persistent storage for SQLite on the backend host if
 call history and order changes must survive service restarts, and set
 `ARIA_DATABASE_PATH` to a database file inside that persistent volume (for
 example, `/var/data/aria.db`).
@@ -215,7 +217,8 @@ and caller verification depend on your country and provider account. Your
 personal phone is the outbound destination; the app does not use your SIM as
 the caller ID.
 
-1. Install the project requirements and start Ollama with the configured model.
+1. Install the project requirements and configure `GEMINI_API_KEY` for the
+   FastAPI process.
 2. Expose the FastAPI port using a temporary HTTPS tunnel for testing, or deploy
    the backend behind HTTPS. For a local demo, run `ngrok http 8000` and keep
    it running; copy its HTTPS forwarding URL into `PUBLIC_BASE_URL`. Twilio
@@ -223,8 +226,8 @@ the caller ID.
 3. In the terminal where you will run FastAPI, set these PowerShell variables:
 
    ```powershell
-   $env:OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
-   $env:OLLAMA_MODEL = "qwen2.5:1.5b-instruct"
+   $env:GEMINI_API_KEY = "your-gemini-api-key"
+   $env:GEMINI_MODEL = "gemini-3.8-flash"
    $env:TWILIO_ACCOUNT_SID = "AC..."
    $env:TWILIO_AUTH_TOKEN = "your-account-auth-token"
    $env:TWILIO_PHONE_NUMBER = "+14155550100"
@@ -269,13 +272,13 @@ the caller ID.
 
 The backend validates Twilio's request signature. Keep the public HTTPS URL
 stable while calls are in progress and set `PUBLIC_BASE_URL` to that exact
-origin. The local Ollama model must be running and reachable by the backend;
-this phone demo is not production capacity-tested. Before using it with real
+origin. The Gemini API must be reachable by the backend; this phone demo is
+not production capacity-tested. Before using it with real
 customers, configure legally required AI/transcription notices, obtain any
 required consent, and move secrets and the database to production-grade
-managed services. For cloud deployment, configure `OLLAMA_URL` to a private
-Ollama service and mount persistent storage for SQLite; the default localhost
-URL and local SQLite file are intended for a single-machine demo.
+managed services. For cloud deployment, configure `GEMINI_API_KEY` in the
+backend environment and mount persistent storage for SQLite; the local SQLite
+file is intended for a single-machine demo.
 
 ## Demo Business Policies
 

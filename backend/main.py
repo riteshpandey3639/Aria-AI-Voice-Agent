@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 from twilio.base.exceptions import TwilioRestException
 from twilio.rest import Client
 from backend import database
-from backend.aria_engine import get_aria_response
+from backend.aria_engine import AriaProviderError, get_aria_response
 from backend.twilio_voice import (
     build_gather_response,
     build_hangup_response,
@@ -423,7 +423,18 @@ Never claim an action succeeded unless the backend confirms it.
         return {
             "agent": "Aria",
             "response": answer,
-            "mode": "ollama-ai"
+            "mode": "gemini-ai"
+        }
+
+    except AriaProviderError as error:
+        return {
+            "agent": "Aria",
+            "response": (
+                "Aria's AI service is temporarily unavailable. "
+                "Please try again later."
+            ),
+            "mode": "provider-error",
+            "reason": str(error)
         }
 
     except Exception as error:

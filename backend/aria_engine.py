@@ -10,6 +10,10 @@ MODEL_NAME = os.environ.get(
 )
 
 
+class AriaProviderError(Exception):
+    pass
+
+
 def get_policy_response(user_message):
     message = user_message.lower()
 
@@ -90,7 +94,7 @@ def get_aria_response(user_message, system_prompt):
 
         if not api_key:
             print("Aria AI Error: GEMINI_API_KEY is not configured.")
-            return "Aria AI is not configured yet. Please contact support."
+            raise AriaProviderError("GEMINI_API_KEY is not configured.")
 
         # Get latest manager settings
         settings = database.get_manager_settings()
@@ -144,10 +148,12 @@ Language rules:
 
         return answer.strip()
 
+    except AriaProviderError:
+        raise
     except Exception as error:
         print(
             "Aria Gemini Error:",
             type(error).__name__,
             str(error)
         )
-        return "I'm having trouble responding right now. Please try again."
+        raise AriaProviderError("Gemini request failed.") from error
