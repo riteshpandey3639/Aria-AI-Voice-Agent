@@ -5,3 +5,4 @@ streamlit
 streamlit-mic-recorder
 requests
 twilio
+google-genai

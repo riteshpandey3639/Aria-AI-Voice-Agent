@@ -1,17 +1,14 @@
 import os
-import requests
+from google import genai
+from google.genai import types
 from backend import database
 
 
 MODEL_NAME = os.environ.get(
-    "OLLAMA_MODEL",
-    "qwen2.5:1.5b-instruct"
+    "GEMINI_MODEL",
+    "gemini-3.8-flash"
 )
 
-OLLAMA_URL = os.environ.get(
-    "OLLAMA_URL",
-    "http://127.0.0.1:11434/api/chat"
-)
 
 def get_policy_response(user_message):
     message = user_message.lower()
@@ -60,7 +57,10 @@ def get_policy_response(user_message):
     if any(word in message for word in [
         "cod", "cash on delivery", "cash delivery"
     ]):
-        return "Cash on Delivery की सुविधा ₹2,500 तक के ऑर्डर पर उपलब्ध है।"
+        return (
+            "Cash on Delivery की सुविधा ₹2,500 तक के "
+            "ऑर्डर पर उपलब्ध है।"
+        )
 
     # Medical questions
     if any(word in message for word in [
@@ -74,14 +74,25 @@ def get_policy_response(user_message):
         )
 
     return None
+
+
 def get_aria_response(user_message, system_prompt):
 
+    # Handle company policies first
     policy_answer = get_policy_response(user_message)
 
     if policy_answer:
         return policy_answer
 
     try:
+        # Read Gemini key from environment
+        api_key = os.environ.get("GEMINI_API_KEY")
+
+        if not api_key:
+            print("Aria AI Error: GEMINI_API_KEY is not configured.")
+            return "Aria AI is not configured yet. Please contact support."
+
+        # Get latest manager settings
         settings = database.get_manager_settings()
 
         manager_prompt = f"""
@@ -110,36 +121,30 @@ Language rules:
 - If you cannot form a clear answer, give a short, simple response.
 """
 
-        response = requests.post(
-            OLLAMA_URL,
-            json={
-                "model": MODEL_NAME,
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": manager_prompt
-                    },
-                    {
-                        "role": "user",
-                        "content": user_message
-                    }
-                ],
-                "stream": False,
-                "keep_alive": "10m",
-                "options": {
-                    "num_predict": 120,
-                    "temperature": 0.2,
-                    "num_ctx": 2048,
-                    "num_batch": 128
-                }
-            },
-            timeout=60
+        # Connect to Gemini
+        client = genai.Client(api_key=api_key)
+
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=user_message,
+            config=types.GenerateContentConfig(
+                system_instruction=manager_prompt,
+                max_output_tokens=120,
+                temperature=0.2
+            )
         )
 
-        response.raise_for_status()
+        answer = response.text
 
-        return response.json()["message"]["content"]
+        if not answer:
+            raise ValueError("Gemini returned an empty response.")
+
+        return answer.strip()
 
     except Exception as error:
-        print("Aria AI Error:", error)
+        print(
+            "Aria Gemini Error:",
+            type(error).__name__,
+            str(error)
+        )
         return "I'm having trouble responding right now. Please try again."
