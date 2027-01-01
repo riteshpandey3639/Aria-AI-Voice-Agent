@@ -131,15 +131,15 @@ Language rules:
 
         response = None
 
-        # Retry temporary Gemini 503 errors
-        for attempt in range(3):
+        # Fast retry for temporary Gemini errors
+        for attempt in range(2):
             try:
                 response = client.models.generate_content(
                     model=MODEL_NAME,
                     contents=user_message,
                     config=types.GenerateContentConfig(
                         system_instruction=manager_prompt,
-                        max_output_tokens=120,
+                        max_output_tokens=80,
                         thinking_config=types.ThinkingConfig(
                             thinking_level="LOW"
                         )
@@ -152,19 +152,12 @@ Language rules:
 
                 if (
                     ("503" in error_text or "UNAVAILABLE" in error_text)
-                    and attempt < 2
+                    and attempt == 0
                 ):
-                    wait_time = 2 ** (attempt + 1)
-
-                    print(
-                        f"Gemini temporarily unavailable. "
-                        f"Retrying in {wait_time} seconds..."
-                    )
-
-                    time.sleep(wait_time)
+                    print("Gemini temporarily busy. Retrying once...")
+                    time.sleep(1)
                 else:
                     raise
-
         answer = response.text if response else None
 
         if not answer:
