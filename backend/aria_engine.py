@@ -126,38 +126,29 @@ Language rules:
 - If you cannot form a clear answer, give a short, simple response.
 """
 
-        # Connect to Gemini
-        client = genai.Client(api_key=api_key)
-
-        response = None
-
-        # Fast retry for temporary Gemini errors
-        for attempt in range(2):
-            try:
-                response = client.models.generate_content(
-                    model=MODEL_NAME,
-                    contents=user_message,
-                    config=types.GenerateContentConfig(
-                        system_instruction=manager_prompt,
-                        max_output_tokens=80,
-                        thinking_config=types.ThinkingConfig(
-                            thinking_level="LOW"
-                        )
-                    )
+        # Connect to Gemini with a shorter timeout
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                timeout=15000,
+                retry_options=types.HttpRetryOptions(
+                    attempts=1
                 )
-                break
+            )
+        )
 
-            except Exception as error:
-                error_text = str(error).upper()
-
-                if (
-                    ("503" in error_text or "UNAVAILABLE" in error_text)
-                    and attempt == 0
-                ):
-                    print("Gemini temporarily busy. Retrying once...")
-                    time.sleep(1)
-                else:
-                    raise
+        # Generate Gemini response
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=user_message,
+            config=types.GenerateContentConfig(
+                system_instruction=manager_prompt,
+                max_output_tokens=80,
+                thinking_config=types.ThinkingConfig(
+                    thinking_level="LOW"
+                )
+            )
+        )
         answer = response.text if response else None
 
         if not answer:
